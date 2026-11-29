@@ -189,6 +189,8 @@ export function createCamera(input: {
     viewWidth: Math.max(16, input.viewWidth),
     transition: { duration: 1.2, easing: 'easeInOut' },
     startTime: input.startTime ?? 0,
+    backgroundColor: null,
+    backgroundEffect: 'fade',
     visible: true,
     locked: false
   }

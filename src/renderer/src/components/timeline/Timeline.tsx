@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { clamp, roundTo } from '@core/math'
 import {
+  updateCamera,
   updateElement,
   updateSceneAudioTrack
 } from '@core/project/operations'
@@ -141,6 +142,32 @@ export function Timeline({ schedule }: { schedule: ProjectSchedule }): JSX.Eleme
         updateSceneAudioTrack(current, scene.id, trackId, (track) => ({
           ...track,
           startTime: Math.max(0, roundTo(start, 2))
+        })),
+      { coalesce: false }
+    )
+  }
+
+  /**
+   * Camera slices are ordered by start time and each ends where the next one
+   * begins. Moving a start therefore expands or compresses the slice before it
+   * too, which is why the clamp keeps a small gap from both neighbours.
+   */
+  const updateCameraStart = (cameraId: string, start: number): void => {
+    const index = scene.cameras.findIndex((camera) => camera.id === cameraId)
+    // The first camera opens the scene; only later cameras have a movable start.
+    if (index <= 0) return
+    const previous = scene.cameras[index - 1]!
+    const next = scene.cameras[index + 1]
+    const gap = 0.05
+    const lower = previous.startTime + gap
+    const upper = Math.max(lower, (next ? next.startTime : sceneSchedule.duration) - gap)
+    const clamped = Math.min(Math.max(roundTo(start, 2), lower), upper)
+    apply(
+      'Move camera',
+      (current) =>
+        updateCamera(current, scene.id, cameraId, (camera) => ({
+          ...camera,
+          startTime: clamped
         })),
       { coalesce: false }
     )
@@ -348,12 +375,41 @@ export function Timeline({ schedule }: { schedule: ProjectSchedule }): JSX.Eleme
                 </div>
                 <div className="timeline-track-lane">
                   <div
-                    className="timeline-bar camera"
+                    className={`timeline-bar camera${index === 0 ? ' fixed' : ''}`}
                     style={{ left: start * pps, width: Math.max(4, width * pps) }}
-                    title={`${camera.name} from ${timecode(start)}`}
-                    onClick={() => selectCamera(camera.id)}
+                    title={`${camera.name} — ${timecode(start)} to ${timecode(end)}. Drag the bar to move it, or an edge to expand or compress it.`}
+                    onPointerDown={(event) => {
+                      selectCamera(camera.id)
+                      if (index > 0) {
+                        startDrag(event, 'Move camera', (delta) =>
+                          updateCameraStart(camera.id, start + delta)
+                        )
+                      }
+                    }}
                   >
                     <span className="timeline-bar-label">{camera.name}</span>
+                    {index > 0 ? (
+                      <span
+                        className="timeline-bar-handle left"
+                        title="Drag to expand or compress this camera"
+                        onPointerDown={(event) =>
+                          startDrag(event, 'Resize camera', (delta) =>
+                            updateCameraStart(camera.id, start + delta)
+                          )
+                        }
+                      />
+                    ) : null}
+                    {next ? (
+                      <span
+                        className="timeline-bar-handle right"
+                        title="Drag to give this camera more or less time"
+                        onPointerDown={(event) =>
+                          startDrag(event, 'Resize camera', (delta) =>
+                            updateCameraStart(next.id, next.startTime + delta)
+                          )
+                        }
+                      />
+                    ) : null}
                   </div>
                 </div>
               </div>

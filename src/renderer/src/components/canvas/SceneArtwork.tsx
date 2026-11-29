@@ -3,7 +3,12 @@ import type { SceneVisual } from '@core/animation/scene'
 import type { WipeState } from '@core/animation/evaluate'
 import { scrubCoveredPolygons } from '@core/animation/scrub'
 import type { Rect } from '@core/schema/primitives'
-import type { Element, Project, Scene } from '@core/schema/project'
+import type {
+  CameraBackgroundEffect,
+  Element,
+  Project,
+  Scene
+} from '@core/schema/project'
 import { strokeWritingBounds } from '@core/text/strokeWriting'
 import { assetUrl } from '../../lib/assets'
 import { ElementNode } from './ElementNode'
@@ -43,6 +48,20 @@ export function SceneArtwork({
 }: SceneArtworkProps): JSX.Element {
   const frame = backgroundFrame ?? visual.camera.frame
   const background = scene.background
+  // Each camera may override the scene background while it is active. The
+  // incoming colour uses that camera's effect over the transition-in time.
+  const cameraIndex = scene.cameras.findIndex((camera) => camera.id === visual.camera.cameraId)
+  const activeCamera = cameraIndex >= 0 ? scene.cameras[cameraIndex]! : null
+  const cameraColor = activeCamera?.backgroundColor ?? null
+  const cameraEffect = activeCamera?.backgroundEffect ?? 'fade'
+  const previousCameraColor =
+    cameraIndex > 0 ? scene.cameras[cameraIndex - 1]!.backgroundColor : null
+  const cameraColorProgress = visual.camera.transitioning ? visual.camera.transitionProgress : 1
+  const colorAnimating =
+    Boolean(cameraColor) && previousCameraColor !== cameraColor && cameraColorProgress < 1
+  const colorWipes = cameraEffect !== 'none' && cameraEffect !== 'fade' && cameraEffect !== 'slide'
+  const colorClipId = `${idPrefix}-camera-bg`
+  const colorClip = colorAnimating && colorWipes ? cameraColorClip(cameraEffect, frame, cameraColorProgress) : null
 
   return (
     <g opacity={visual.transitionOpacity}>
@@ -59,6 +78,7 @@ export function SceneArtwork({
             <stop offset="1" stopColor={background.to} />
           </linearGradient>
         ) : null}
+        {colorClip ? <clipPath id={colorClipId}>{colorClip}</clipPath> : null}
         {scene.elements.map((element) => {
           const state = visual.elements[element.id]
           if (!state?.wipe) return null
@@ -102,6 +122,34 @@ export function SceneArtwork({
           fit={background.fit}
         />
       ) : null}
+      {previousCameraColor &&
+      previousCameraColor !== cameraColor &&
+      cameraColorProgress < 1 &&
+      cameraEffect !== 'none' ? (
+        <rect
+          x={frame.x}
+          y={frame.y}
+          width={frame.width}
+          height={frame.height}
+          fill={previousCameraColor}
+          opacity={cameraEffect === 'fade' ? 1 - cameraColorProgress : 1}
+        />
+      ) : null}
+      {cameraColor ? (
+        <rect
+          x={
+            colorAnimating && cameraEffect === 'slide'
+              ? frame.x + frame.width * (1 - cameraColorProgress)
+              : frame.x
+          }
+          y={frame.y}
+          width={frame.width}
+          height={frame.height}
+          fill={cameraColor}
+          opacity={colorAnimating && cameraEffect === 'fade' ? cameraColorProgress : 1}
+          clipPath={colorClip ? `url(#${colorClipId})` : undefined}
+        />
+      ) : null}
 
       {grid}
 
@@ -138,6 +186,44 @@ export function SceneArtwork({
       })}
     </g>
   )
+}
+
+/** Clip shape for a camera background colour arriving with a wipe or iris. */
+function cameraColorClip(
+  effect: CameraBackgroundEffect,
+  frame: Rect,
+  progress: number
+): JSX.Element | null {
+  switch (effect) {
+    case 'wipeLeft':
+      return <rect x={frame.x} y={frame.y} width={frame.width * progress} height={frame.height} />
+    case 'wipeRight':
+      return (
+        <rect
+          x={frame.x + frame.width * (1 - progress)}
+          y={frame.y}
+          width={frame.width * progress}
+          height={frame.height}
+        />
+      )
+    case 'wipeTop':
+      return <rect x={frame.x} y={frame.y} width={frame.width} height={frame.height * progress} />
+    case 'wipeBottom':
+      return (
+        <rect
+          x={frame.x}
+          y={frame.y + frame.height * (1 - progress)}
+          width={frame.width}
+          height={frame.height * progress}
+        />
+      )
+    case 'iris': {
+      const radius = (Math.hypot(frame.width, frame.height) / 2) * progress
+      return <circle cx={frame.x + frame.width / 2} cy={frame.y + frame.height / 2} r={radius} />
+    }
+    default:
+      return null
+  }
 }
 
 /**

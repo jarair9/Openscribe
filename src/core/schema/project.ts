@@ -258,6 +258,18 @@ export const BackgroundSchema = z.discriminatedUnion('type', [
 ])
 export type Background = z.infer<typeof BackgroundSchema>
 
+export const CameraBackgroundEffectSchema = z.enum([
+  'none',
+  'fade',
+  'wipeLeft',
+  'wipeRight',
+  'wipeTop',
+  'wipeBottom',
+  'iris',
+  'slide'
+])
+export type CameraBackgroundEffect = z.infer<typeof CameraBackgroundEffectSchema>
+
 export const CameraSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -270,6 +282,13 @@ export const CameraSchema = z.object({
   }),
   /** Scene-relative time at which this camera becomes active. */
   startTime: z.number().min(0),
+  /**
+   * Solid color painted behind the artwork while this camera is active.
+   * Null keeps the scene background; other cameras are unaffected.
+   */
+  backgroundColor: ColorSchema.nullable().default(null),
+  /** How the camera background colour comes in over the transition-in time. */
+  backgroundEffect: CameraBackgroundEffectSchema.default('fade'),
   /** Editor only: hides this camera's frame overlay. Playback is unaffected. */
   visible: z.boolean().default(true),
   /** Editor only: prevents accidental moves and resizes of the frame overlay. */

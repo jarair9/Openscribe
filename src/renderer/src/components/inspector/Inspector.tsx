@@ -1309,6 +1309,82 @@ function CameraInspector({
             <MaximizeIcon /> Frame in editor
           </button>
         </Section>
+        <Section title="Camera background">
+          <p className="hint">
+            Shown while this camera is active. Other cameras keep their own color or the scene
+            background. The effect plays over this camera's transition-in time.
+          </p>
+          <div className="bg-swatch-grid">
+            {DEFAULT_BACKGROUND_COLORS.map((color) => (
+              <button
+                key={color}
+                type="button"
+                className={`bg-swatch ${
+                  camera.backgroundColor?.toLowerCase() === color ? 'active' : ''
+                }`}
+                style={{ background: color }}
+                title={color}
+                aria-label={`Set camera background to ${color}`}
+                onClick={() =>
+                  update('Change camera background', (item) => ({
+                    ...item,
+                    backgroundColor: color
+                  }))
+                }
+              />
+            ))}
+          </div>
+          <ColorField
+            label="Custom color"
+            value={camera.backgroundColor}
+            onChange={(value) =>
+              update('Change camera background', (item) => ({
+                ...item,
+                backgroundColor: value
+              }))
+            }
+          />
+          <SelectField
+            label="Color effect"
+            value={camera.backgroundEffect}
+            disabled={camera.backgroundColor === null}
+            options={
+              [
+                { value: 'none', label: 'Cut (no effect)' },
+                { value: 'fade', label: 'Fade' },
+                { value: 'wipeLeft', label: 'Wipe from left' },
+                { value: 'wipeRight', label: 'Wipe from right' },
+                { value: 'wipeTop', label: 'Wipe from top' },
+                { value: 'wipeBottom', label: 'Wipe from bottom' },
+                { value: 'iris', label: 'Circle reveal' },
+                { value: 'slide', label: 'Slide in' }
+              ] as const
+            }
+            onChange={(value) =>
+              update('Change camera background effect', (item) => ({
+                ...item,
+                backgroundEffect: value
+              }))
+            }
+          />
+          <button
+            className="btn btn-sm"
+            disabled={camera.backgroundColor === null}
+            onClick={() =>
+              useProjectStore.getState().apply(
+                'Clear camera background',
+                (current) =>
+                  updateCamera(current, scene.id, camera.id, (item) => ({
+                    ...item,
+                    backgroundColor: null
+                  })),
+                { coalesce: false }
+              )
+            }
+          >
+            Use scene background
+          </button>
+        </Section>
         <Section title="Transition in">
           <div className="field-row cols-2">
             <NumberField

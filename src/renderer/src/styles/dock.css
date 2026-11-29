@@ -298,6 +298,15 @@
 .timeline-bar.camera {
   background: linear-gradient(180deg, #2b93ad, #1f7a91);
   border-color: #4fc3dd;
+  cursor: grab;
+}
+
+.timeline-bar.camera:active {
+  cursor: grabbing;
+}
+
+.timeline-bar.camera.fixed {
+  cursor: default;
 }
 
 .timeline-bar.audio {
